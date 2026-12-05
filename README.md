@@ -8,6 +8,8 @@ creating an account or configuring a backend.
 The demo stores profiles, listings, requests, and notifications in that
 browser's local storage. Data is **not shared between different devices or
 visitors** and clearing browser storage resets the demo.
+Publishing a donation adds a confirmation for the donor and alerts recipient
+and NGO profiles in this browser; opening the notification panel refreshes it.
 
 The Random Forest runs in the browser using the exported model at
 `public/surplus-model.json`. It classifies inventory `Waste_Level` (Low /

@@ -223,6 +223,15 @@ function App() {
     }
   }, [user]);
 
+  async function loadNotifications(currentUser = user) {
+    try {
+      const result = await demoRequest("/api/notifications", { user: currentUser });
+      setNotifications(result.notifications);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     const rolePath = user.role === "donor" ? "/api/foods/mine" : "/api/foods";
@@ -346,6 +355,7 @@ function App() {
     setMatches([]);
     if (nextPage === "tracking") await loadTracking();
     if (nextPage === "matching" && user.role !== "donor") await loadMatches();
+    if (nextPage === "notifications") await loadNotifications();
   }
 
   function changeGuestRole(event) {
@@ -853,12 +863,7 @@ function App() {
                   <p className="eyebrow">IN-APP UPDATES</p>
                   <h2>Notifications</h2>
                 </div>
-                <button
-                  className="button secondary"
-                  onClick={() => demoRequest("/api/notifications", { user })
-                    .then((result) => setNotifications(result.notifications))
-                    .catch((requestError) => setError(requestError.message))}
-                >
+                <button className="button secondary" onClick={() => loadNotifications()}>
                   Refresh
                 </button>
               </div>

@@ -78,6 +78,15 @@ test("a local guest can publish, match, request, and approve food", async () => 
     },
   });
 
+  const recipientNotifications = await demoRequest("/api/notifications", {
+    user: recipient,
+  });
+  assert.equal(recipientNotifications.notifications[0].title, "New food donation");
+  assert.equal(recipientNotifications.notifications[0].food_id, food.food._id);
+
+  const donorNotifications = await demoRequest("/api/notifications", { user: donor });
+  assert.equal(donorNotifications.notifications[0].title, "Donation published");
+
   const matches = await demoRequest("/api/matches", { user: recipient });
   assert.equal(matches.matches[0].food._id, food.food._id);
 
@@ -106,4 +115,30 @@ test("a local guest can publish, match, request, and approve food", async () => 
   assert.equal(tracking.requests[0].status, "Approved");
   assert.equal(tracking.requests[0].food.quantity, 5);
   assert.equal(getGuestProfile("donor").id, donor.id);
+});
+
+test("recipients created after a donation get one notification when they open the panel", async () => {
+  const donor = switchGuestRole("donor");
+  const food = await demoRequest("/api/foods", {
+    method: "POST",
+    user: donor,
+    body: {
+      title: "Fresh bread",
+      category: "Bakery",
+      quantity: 8,
+      unit: "loaves",
+      expiry_date: new Date(Date.now() + 3600000).toISOString(),
+      city: "Demo City",
+      pickup_address: "Demo address",
+      latitude: 27.8974,
+      longitude: 78.088,
+    },
+  });
+  const recipient = switchGuestRole("recipient");
+
+  const firstLoad = await demoRequest("/api/notifications", { user: recipient });
+  const secondLoad = await demoRequest("/api/notifications", { user: recipient });
+  assert.equal(firstLoad.notifications.length, 1);
+  assert.equal(firstLoad.notifications[0].food_id, food.food._id);
+  assert.equal(secondLoad.notifications.length, 1);
 });

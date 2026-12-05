@@ -100,15 +100,36 @@ function activeFoods(foods, now = Date.now()) {
   );
 }
 
-function addNotification(data, userId, title, message) {
+function addNotification(data, userId, title, message, foodId = null) {
   data.notifications.unshift({
     _id: createId(),
     user_id: userId,
     title,
     message,
+    ...(foodId ? { food_id: foodId } : {}),
     read: false,
     created_at: new Date().toISOString(),
   });
+}
+
+function syncDonationNotifications(data, user) {
+  if (!["recipient", "ngo"].includes(user.role)) return;
+
+  let changed = false;
+  for (const food of activeFoods(data.foods)) {
+    const message = `${food.title} is available in ${food.city}.`;
+    const alreadyNotified = data.notifications.some(
+      (item) =>
+        item.user_id === user.id &&
+        item.title === "New food donation" &&
+        (item.food_id === food._id || (!item.food_id && item.message === message)),
+    );
+    if (alreadyNotified) continue;
+
+    addNotification(data, user.id, "New food donation", message, food._id);
+    changed = true;
+  }
+  if (changed) saveData(data);
 }
 
 function hydrateRequests(requests, data) {
@@ -156,6 +177,7 @@ export async function demoRequest(path, { method = "GET", body = {}, user } = {}
     return { foods: activeFoods(data.foods) };
   }
   if (route === "/api/notifications") {
+    syncDonationNotifications(data, actor);
     return {
       notifications: data.notifications.filter((item) => item.user_id === actor.id),
     };
@@ -174,6 +196,13 @@ export async function demoRequest(path, { method = "GET", body = {}, user } = {}
       location: { lat: Number(body.latitude), lon: Number(body.longitude) },
     };
     data.foods.unshift(food);
+    addNotification(
+      data,
+      actor.id,
+      "Donation published",
+      `${food.title} has been listed successfully.`,
+      food._id,
+    );
     for (const profile of Object.values(readProfiles())) {
       if (["recipient", "ngo"].includes(profile.role)) {
         addNotification(
@@ -181,6 +210,7 @@ export async function demoRequest(path, { method = "GET", body = {}, user } = {}
           profile.id,
           "New food donation",
           `${food.title} is available in ${food.city}.`,
+          food._id,
         );
       }
     }
