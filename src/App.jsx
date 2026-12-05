@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest } from "./api";
+import {
+  demoRequest,
+  getCurrentGuest,
+  switchGuestRole,
+  updateGuestProfile,
+} from "./demoStore";
 import "./App.css";
 
 const foodCategories = [
@@ -25,16 +30,7 @@ const predictionDefaults = {
   Weather: "Cloudy",
 };
 
-function getStoredGuest() {
-  try {
-    return JSON.parse(localStorage.getItem("foodshare-guest") || "null");
-  } catch {
-    localStorage.removeItem("foodshare-guest");
-    return null;
-  }
-}
-
-function PredictionPanel({ token }) {
+function PredictionPanel() {
   const [form, setForm] = useState(predictionDefaults);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -54,9 +50,8 @@ function PredictionPanel({ token }) {
         Storage_Temperature: Number(form.Storage_Temperature),
         Daily_Demand: Number(form.Daily_Demand),
       };
-      setResult(await apiRequest("/api/predictions/surplus-risk", {
+      setResult(await demoRequest("/api/predictions/surplus-risk", {
         method: "POST",
-        token,
         body: payload,
       }));
     } catch (requestError) {
@@ -171,10 +166,7 @@ function PredictionPanel({ token }) {
 }
 
 function App() {
-  const [auth, setAuth] = useState(getStoredGuest);
-  const [user, setUser] = useState(
-    auth?.user || { name: "Guest Donor", role: "donor", capacity: 100 },
-  );
+  const [user, setUser] = useState(getCurrentGuest);
   const [page, setPage] = useState("dashboard");
   const [stats, setStats] = useState(null);
   const [foods, setFoods] = useState([]);
@@ -185,6 +177,13 @@ function App() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    city: user.city,
+    latitude: user.location?.lat ?? "",
+    longitude: user.location?.lon ?? "",
+    capacity: user.capacity,
+    pickup_eta_minutes: user.pickup_eta_minutes,
+  });
   const [donation, setDonation] = useState({
     title: "",
     description: "",
@@ -198,19 +197,21 @@ function App() {
     longitude: "",
   });
 
-  const token = auth?.token;
+  useEffect(() => {
+    localStorage.removeItem("foodshare-auth");
+    localStorage.removeItem("foodshare-guest");
+  }, []);
 
   const refresh = useCallback(async () => {
-    if (!token) return;
     setLoading(true);
     setError("");
     try {
       const [dashboard, foodResult, notificationResult] = await Promise.all([
-        apiRequest("/api/analytics/dashboard", { token }),
-        apiRequest(user?.role === "donor" ? "/api/foods/mine" : "/api/foods", {
-          token,
+        demoRequest("/api/analytics/dashboard", { user }),
+        demoRequest(user.role === "donor" ? "/api/foods/mine" : "/api/foods", {
+          user,
         }),
-        apiRequest("/api/notifications", { token }),
+        demoRequest("/api/notifications", { user }),
       ]);
       setStats(dashboard);
       setFoods(foodResult.foods);
@@ -220,64 +221,15 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, [token, user]);
+  }, [user]);
 
   useEffect(() => {
     let active = true;
-    async function initializeGuest() {
-      localStorage.removeItem("foodshare-auth");
-      const stored = getStoredGuest();
-      if (stored?.token) {
-        try {
-          const result = await apiRequest("/api/guest/me", { token: stored.token });
-          const session = { token: stored.token, user: result.user };
-          localStorage.setItem("foodshare-guest", JSON.stringify(session));
-          if (active) {
-            setAuth(session);
-            setUser(result.user);
-          }
-          return;
-        } catch (requestError) {
-          if (requestError.status !== 401) {
-            if (active) {
-              setError(requestError.message);
-            }
-            return;
-          }
-          localStorage.removeItem("foodshare-guest");
-        }
-
-      }
-      try {
-        const result = await apiRequest("/api/guest", { method: "POST", body: {} });
-        const session = { token: result.token, user: result.user };
-        localStorage.setItem("foodshare-guest", JSON.stringify(session));
-        if (active) {
-          setAuth(session);
-          setUser(result.user);
-          setError("");
-        }
-      } catch (requestError) {
-        if (active) {
-          setError(requestError.message);
-        }
-      }
-    }
-
-    initializeGuest();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!token) return undefined;
-    let active = true;
-    const rolePath = user?.role === "donor" ? "/api/foods/mine" : "/api/foods";
+    const rolePath = user.role === "donor" ? "/api/foods/mine" : "/api/foods";
     Promise.all([
-      apiRequest("/api/analytics/dashboard", { token }),
-      apiRequest(rolePath, { token }),
-      apiRequest("/api/notifications", { token }),
+      demoRequest("/api/analytics/dashboard", { user }),
+      demoRequest(rolePath, { user }),
+      demoRequest("/api/notifications", { user }),
     ])
       .then(([dashboard, foodResult, notificationResult]) => {
         if (!active) return;
@@ -292,7 +244,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [token, user?.role]);
+  }, [user]);
 
   async function loadTracking() {
     setError("");
@@ -301,19 +253,19 @@ function App() {
         user.role === "donor" || user.role === "ngo"
           ? "/api/requests/received"
           : "/api/requests/mine";
-      const result = await apiRequest(endpoint, { token });
+      const result = await demoRequest(endpoint, { user });
       setRequests(result.requests);
     } catch (requestError) {
       setError(requestError.message);
     }
   }
 
-  async function loadMatches(foodId = "") {
+  async function loadMatches(foodId = "", currentUser = user) {
     setError("");
     setSelectedFood(foodId);
     try {
       const query = foodId ? `?food_id=${encodeURIComponent(foodId)}` : "";
-      const result = await apiRequest(`/api/matches${query}`, { token });
+      const result = await demoRequest(`/api/matches${query}`, { user: currentUser });
       setMatches(result.matches);
     } catch (requestError) {
       setError(requestError.message);
@@ -324,9 +276,9 @@ function App() {
     event.preventDefault();
     setError("");
     try {
-      await apiRequest("/api/foods", {
+      await demoRequest("/api/foods", {
         method: "POST",
-        token,
+        user,
         body: {
           ...donation,
           quantity: Number(donation.quantity),
@@ -359,9 +311,9 @@ function App() {
   async function submitRequest(food, quantity = food.quantity) {
     setError("");
     try {
-      await apiRequest("/api/requests", {
+      await demoRequest("/api/requests", {
         method: "POST",
-        token,
+        user,
         body: { food_id: food._id, quantity: Math.min(quantity, user.capacity) },
       });
       setNotice(`Request sent for ${food.title}.`);
@@ -375,9 +327,9 @@ function App() {
   async function updateRequest(requestId, status) {
     setError("");
     try {
-      await apiRequest(`/api/requests/${requestId}/status`, {
+      await demoRequest(`/api/requests/${requestId}/status`, {
         method: "PATCH",
-        token,
+        user,
         body: { status },
       });
       setNotice(`Request ${status.toLowerCase()}.`);
@@ -394,6 +346,64 @@ function App() {
     setMatches([]);
     if (nextPage === "tracking") await loadTracking();
     if (nextPage === "matching" && user.role !== "donor") await loadMatches();
+  }
+
+  function changeGuestRole(event) {
+    try {
+      const profile = switchGuestRole(event.target.value);
+      setUser(profile);
+      setProfileForm({
+        city: profile.city,
+        latitude: profile.location?.lat ?? "",
+        longitude: profile.location?.lon ?? "",
+        capacity: profile.capacity,
+        pickup_eta_minutes: profile.pickup_eta_minutes,
+      });
+      setPage("dashboard");
+      setMatches([]);
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    setError("");
+    try {
+      const location = {
+        lat: Number(profileForm.latitude),
+        lon: Number(profileForm.longitude),
+      };
+      const capacity = Number(profileForm.capacity);
+      const pickupEta = Number(profileForm.pickup_eta_minutes);
+      if (!profileForm.city.trim()) throw new Error("City is required.");
+      if (
+        !Number.isFinite(location.lat) ||
+        !Number.isFinite(location.lon) ||
+        Math.abs(location.lat) > 90 ||
+        Math.abs(location.lon) > 180
+      ) {
+        throw new Error("Enter valid latitude and longitude coordinates.");
+      }
+      if (!Number.isFinite(capacity) || capacity <= 0) {
+        throw new Error("Capacity must be greater than zero.");
+      }
+      if (!Number.isFinite(pickupEta) || pickupEta < 0) {
+        throw new Error("Pickup time must be zero or more minutes.");
+      }
+      const updated = updateGuestProfile(user, {
+        city: profileForm.city.trim(),
+        location,
+        capacity,
+        pickup_eta_minutes: pickupEta,
+      });
+      setUser(updated);
+      setNotice("Guest profile saved in this browser.");
+      if (page === "matching") await loadMatches("", updated);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   }
 
   const navItems = [
@@ -437,6 +447,14 @@ function App() {
               <small>{user?.role} · Guest</small>
             </span>
           </div>
+          <label className="guest-role-control">
+            Use app as
+            <select value={user.role} onChange={changeGuestRole}>
+              <option value="donor">Food donor</option>
+              <option value="recipient">Recipient</option>
+              <option value="ngo">NGO</option>
+            </select>
+          </label>
         </div>
       </aside>
 
@@ -454,6 +472,9 @@ function App() {
         </header>
 
         <div className="page-content">
+          <div className="notice info" role="note">
+            Browser demo: saved on this device only; other visitors have separate data.
+          </div>
           {notice && (
             <div className="notice success" role="status">
               {notice}
@@ -479,9 +500,11 @@ function App() {
                     requests from one place.
                   </p>
                 </div>
-                <button className="button light" onClick={() => showPage("donate")}>
-                  + List a donation
-                </button>
+                {user.role === "donor" && (
+                  <button className="button light" onClick={() => showPage("donate")}>
+                    + List a donation
+                  </button>
+                )}
               </section>
               <section className="stats-grid" aria-label="Donation statistics">
                 <StatCard label="Total listings" value={stats?.total_listings ?? "—"} icon="▣" />
@@ -489,7 +512,7 @@ function App() {
                 <StatCard label="Successful requests" value={stats?.successful_requests ?? "—"} icon="↗" />
                 <StatCard label="Quantity approved" value={stats?.approved_quantity ?? "—"} icon="♧" />
               </section>
-              <PredictionPanel token={token} />
+              <PredictionPanel />
             </>
           )}
 
@@ -633,6 +656,83 @@ function App() {
                 </div>
                 <p className="score-legend">Distance 50% · Capacity 30% · Food type 20%</p>
               </div>
+              {user.role !== "donor" && (
+                <form className="guest-profile-form" onSubmit={saveProfile}>
+                  <p className="eyebrow">PICKUP PROFILE · SAVED IN THIS BROWSER</p>
+                  <div className="form-grid">
+                    <label>
+                      City
+                      <input
+                        required
+                        value={profileForm.city}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, city: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Capacity (same unit as donation)
+                      <input
+                        required
+                        min="0.01"
+                        step="any"
+                        type="number"
+                        value={profileForm.capacity}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, capacity: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Latitude
+                      <input
+                        required
+                        min="-90"
+                        max="90"
+                        step="any"
+                        type="number"
+                        value={profileForm.latitude}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, latitude: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Longitude
+                      <input
+                        required
+                        min="-180"
+                        max="180"
+                        step="any"
+                        type="number"
+                        value={profileForm.longitude}
+                        onChange={(event) =>
+                          setProfileForm({ ...profileForm, longitude: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Pickup time (minutes)
+                      <input
+                        required
+                        min="0"
+                        step="1"
+                        type="number"
+                        value={profileForm.pickup_eta_minutes}
+                        onChange={(event) =>
+                          setProfileForm({
+                            ...profileForm,
+                            pickup_eta_minutes: event.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                    <div className="form-actions">
+                      <button className="button primary">Save pickup profile</button>
+                    </div>
+                  </div>
+                </form>
+              )}
               {user.role === "donor" ? (
                 <div className="listing-list">
                   {foods.length === 0 && <EmptyState text="No active food listings to match." />}
@@ -651,7 +751,7 @@ function App() {
                     <MatchResults matches={matches} selectedFood={selectedFood} donor />
                   )}
                   {selectedFood && matches.length === 0 && (
-                    <EmptyState text="No eligible recipients can pick up before expiry." />
+                    <EmptyState text="No eligible recipient profiles are saved in this browser yet." />
                   )}
                 </div>
               ) : (
@@ -755,7 +855,7 @@ function App() {
                 </div>
                 <button
                   className="button secondary"
-                  onClick={() => apiRequest("/api/notifications", { token })
+                  onClick={() => demoRequest("/api/notifications", { user })
                     .then((result) => setNotifications(result.notifications))
                     .catch((requestError) => setError(requestError.message))}
                 >

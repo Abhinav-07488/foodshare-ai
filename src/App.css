@@ -126,6 +126,24 @@
   white-space: nowrap;
 }
 
+.guest-role-control {
+  display: grid;
+  gap: 7px;
+  color: #aac9b8;
+  font-size: 11px;
+}
+
+.guest-role-control select {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 7px;
+  color: #fff;
+  background: #184b33;
+  font-size: 12px;
+}
+
 .avatar {
   display: grid;
   width: 36px;
@@ -366,6 +384,7 @@
 }
 
 .prediction-form label,
+.guest-profile-form label,
 .donation-form label {
   display: grid;
   gap: 6px;
@@ -376,6 +395,7 @@
 
 .prediction-form input,
 .prediction-form select,
+.guest-profile-form input,
 .donation-form input,
 .donation-form select,
 .donation-form textarea {
@@ -393,6 +413,7 @@
 
 .prediction-form input:focus,
 .prediction-form select:focus,
+.guest-profile-form input:focus,
 .donation-form input:focus,
 .donation-form select:focus,
 .donation-form textarea:focus {
@@ -470,6 +491,18 @@
 .form-panel {
   max-width: 850px;
   margin: 0 auto;
+}
+
+.guest-profile-form {
+  margin: 0 0 22px;
+  padding: 17px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fbf9;
+}
+
+.guest-profile-form > .eyebrow {
+  margin-bottom: 13px;
 }
 
 .section-heading {
@@ -684,6 +717,11 @@
 .notice.success {
   color: #1b7048;
   background: #e7f5ec;
+}
+
+.notice.info {
+  color: #365a78;
+  background: #eaf3fa;
 }
 
 .notice.error,
