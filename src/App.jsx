@@ -25,219 +25,13 @@ const predictionDefaults = {
   Weather: "Cloudy",
 };
 
-function getStoredAuth() {
+function getStoredGuest() {
   try {
-    return JSON.parse(localStorage.getItem("foodshare-auth") || "null");
+    return JSON.parse(localStorage.getItem("foodshare-guest") || "null");
   } catch {
-    localStorage.removeItem("foodshare-auth");
+    localStorage.removeItem("foodshare-guest");
     return null;
   }
-}
-
-function AuthForm({ onSuccess, onError }) {
-  const [mode, setMode] = useState("login");
-  const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "donor",
-    city: "",
-    latitude: "",
-    longitude: "",
-    capacity: "100",
-    pickup_eta_minutes: "30",
-    food_preferences: [],
-  });
-
-  const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-
-  async function submit(event) {
-    event.preventDefault();
-    setBusy(true);
-    onError("");
-    try {
-      const payload =
-        mode === "register"
-          ? {
-              ...form,
-              latitude: Number(form.latitude),
-              longitude: Number(form.longitude),
-              capacity: Number(form.capacity),
-              pickup_eta_minutes: Number(form.pickup_eta_minutes),
-            }
-          : { email: form.email, password: form.password };
-      const result = await apiRequest(
-        mode === "register" ? "/api/auth/register" : "/api/auth/login",
-        { method: "POST", body: payload },
-      );
-      onSuccess({ token: result.token, user: result.user });
-    } catch (error) {
-      onError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main className="auth-page">
-      <section className="auth-card">
-        <div className="brand-mark">♻</div>
-        <p className="eyebrow">FOOD WASTE REDUCTION</p>
-        <h1>FoodShare AI</h1>
-        <p className="muted">
-          Connect food donors with NGOs and recipients.
-        </p>
-        <div className="auth-tabs" role="tablist" aria-label="Account action">
-          <button
-            className={mode === "login" ? "selected" : ""}
-            onClick={() => setMode("login")}
-            type="button"
-          >
-            Log in
-          </button>
-          <button
-            className={mode === "register" ? "selected" : ""}
-            onClick={() => setMode("register")}
-            type="button"
-          >
-            Create account
-          </button>
-        </div>
-        <form className="stack-form" onSubmit={submit}>
-          {mode === "register" && (
-            <>
-              <label>
-                Name
-                <input
-                  autoComplete="name"
-                  required
-                  value={form.name}
-                  onChange={(event) => update("name", event.target.value)}
-                />
-              </label>
-              <label>
-                Account type
-                <select
-                  value={form.role}
-                  onChange={(event) => update("role", event.target.value)}
-                >
-                  <option value="donor">Food donor</option>
-                  <option value="recipient">Recipient</option>
-                  <option value="ngo">NGO</option>
-                </select>
-              </label>
-              <label>
-                City
-                <input
-                  required
-                  value={form.city}
-                  onChange={(event) => update("city", event.target.value)}
-                />
-              </label>
-              <div className="form-grid">
-                <label>
-                  Latitude
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    value={form.latitude}
-                    onChange={(event) => update("latitude", event.target.value)}
-                  />
-                </label>
-                <label>
-                  Longitude
-                  <input
-                    type="number"
-                    step="any"
-                    required
-                    value={form.longitude}
-                    onChange={(event) => update("longitude", event.target.value)}
-                  />
-                </label>
-              </div>
-              {form.role !== "donor" && (
-                <>
-                  <div className="form-grid">
-                    <label>
-                      Capacity (same unit as donation)
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={form.capacity}
-                        onChange={(event) => update("capacity", event.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Pickup time (minutes)
-                      <input
-                        type="number"
-                        min="0"
-                        value={form.pickup_eta_minutes}
-                        onChange={(event) =>
-                          update("pickup_eta_minutes", event.target.value)
-                        }
-                      />
-                    </label>
-                  </div>
-                  <label>
-                    Food preferences
-                    <select
-                      multiple
-                      value={form.food_preferences}
-                      onChange={(event) =>
-                        update(
-                          "food_preferences",
-                          Array.from(event.target.selectedOptions, (option) => option.value),
-                        )
-                      }
-                    >
-                      {foodCategories.map((category) => (
-                        <option key={category}>{category}</option>
-                      ))}
-                    </select>
-                    <small className="field-note">
-                      Leave all unselected to consider every food category.
-                    </small>
-                  </label>
-                </>
-              )}
-            </>
-          )}
-          <label>
-            Email
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              value={form.email}
-              onChange={(event) => update("email", event.target.value)}
-            />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              minLength="8"
-              required
-              value={form.password}
-              onChange={(event) => update("password", event.target.value)}
-            />
-          </label>
-          <button className="button primary full-width" disabled={busy}>
-            {busy ? "Please wait..." : mode === "login" ? "Log in" : "Create account"}
-          </button>
-        </form>
-        <p className="data-notice">
-          Risk estimates use a public synthetic inventory dataset and are not
-          validated meal-surplus forecasts.
-        </p>
-      </section>
-    </main>
-  );
 }
 
 function PredictionPanel({ token }) {
@@ -377,8 +171,10 @@ function PredictionPanel({ token }) {
 }
 
 function App() {
-  const [auth, setAuth] = useState(getStoredAuth);
-  const [user, setUser] = useState(auth?.user || null);
+  const [auth, setAuth] = useState(getStoredGuest);
+  const [user, setUser] = useState(
+    auth?.user || { name: "Guest Donor", role: "donor", capacity: 100 },
+  );
   const [page, setPage] = useState("dashboard");
   const [stats, setStats] = useState(null);
   const [foods, setFoods] = useState([]);
@@ -403,24 +199,6 @@ function App() {
   });
 
   const token = auth?.token;
-  function setAuthenticated(value) {
-    localStorage.setItem("foodshare-auth", JSON.stringify(value));
-    setAuth(value);
-    setUser(value.user);
-    setError("");
-  }
-
-  const logout = useCallback(() => {
-    localStorage.removeItem("foodshare-auth");
-    setAuth(null);
-    setUser(null);
-    setStats(null);
-    setFoods([]);
-    setNotifications([]);
-    setRequests([]);
-    setMatches([]);
-    setError("");
-  }, []);
 
   const refresh = useCallback(async () => {
     if (!token) return;
@@ -445,22 +223,52 @@ function App() {
   }, [token, user]);
 
   useEffect(() => {
-    if (!token) return;
     let active = true;
-    apiRequest("/api/auth/me", { token })
-      .then(({ user: currentUser }) => {
-        if (active) {
-          setUser(currentUser);
-          setAuth((current) => ({ ...current, user: currentUser }));
+    async function initializeGuest() {
+      localStorage.removeItem("foodshare-auth");
+      const stored = getStoredGuest();
+      if (stored?.token) {
+        try {
+          const result = await apiRequest("/api/guest/me", { token: stored.token });
+          const session = { token: stored.token, user: result.user };
+          localStorage.setItem("foodshare-guest", JSON.stringify(session));
+          if (active) {
+            setAuth(session);
+            setUser(result.user);
+          }
+          return;
+        } catch (requestError) {
+          if (requestError.status !== 401) {
+            if (active) {
+              setError(requestError.message);
+            }
+            return;
+          }
+          localStorage.removeItem("foodshare-guest");
         }
-      })
-      .catch(() => {
-        if (active) logout();
-      });
+
+      }
+      try {
+        const result = await apiRequest("/api/guest", { method: "POST", body: {} });
+        const session = { token: result.token, user: result.user };
+        localStorage.setItem("foodshare-guest", JSON.stringify(session));
+        if (active) {
+          setAuth(session);
+          setUser(result.user);
+          setError("");
+        }
+      } catch (requestError) {
+        if (active) {
+          setError(requestError.message);
+        }
+      }
+    }
+
+    initializeGuest();
     return () => {
       active = false;
     };
-  }, [token, logout]);
+  }, []);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -588,10 +396,6 @@ function App() {
     if (nextPage === "matching" && user.role !== "donor") await loadMatches();
   }
 
-  if (!auth?.token) {
-    return <AuthForm onSuccess={setAuthenticated} onError={setError} />;
-  }
-
   const navItems = [
     ["dashboard", "Overview", "⌂"],
     ["donate", "Donate food", "+"],
@@ -630,10 +434,9 @@ function App() {
             <span className="avatar">{user?.name?.slice(0, 1).toUpperCase()}</span>
             <span>
               <strong>{user?.name}</strong>
-              <small>{user?.role}</small>
+              <small>{user?.role} · Guest</small>
             </span>
           </div>
-          <button className="logout-button" onClick={logout}>Log out</button>
         </div>
       </aside>
 
@@ -645,7 +448,7 @@ function App() {
           </div>
           <div className="topbar-user">
             <span className="status-dot" />
-            Account active
+            Guest mode
             <span className="avatar small">{user?.name?.slice(0, 1).toUpperCase()}</span>
           </div>
         </header>

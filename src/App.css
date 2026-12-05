@@ -143,16 +143,6 @@
   height: 34px;
 }
 
-.logout-button {
-  padding: 9px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  color: #d3e2d9;
-  background: transparent;
-  text-align: left;
-  font-size: 12px;
-}
-
 .main-content {
   min-height: 100vh;
   margin-left: 254px;
@@ -172,8 +162,7 @@
   backdrop-filter: blur(12px);
 }
 
-.topbar h1,
-.auth-card h1 {
+.topbar h1 {
   margin: 2px 0 0;
   font-family: Manrope, sans-serif;
   font-size: 21px;
@@ -377,7 +366,6 @@
 }
 
 .prediction-form label,
-.stack-form label,
 .donation-form label {
   display: grid;
   gap: 6px;
@@ -388,8 +376,6 @@
 
 .prediction-form input,
 .prediction-form select,
-.stack-form input,
-.stack-form select,
 .donation-form input,
 .donation-form select,
 .donation-form textarea {
@@ -407,8 +393,6 @@
 
 .prediction-form input:focus,
 .prediction-form select:focus,
-.stack-form input:focus,
-.stack-form select:focus,
 .donation-form input:focus,
 .donation-form select:focus,
 .donation-form textarea:focus {
@@ -714,87 +698,6 @@
   font-size: 11px;
 }
 
-.auth-page {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  padding: 24px;
-  background:
-    radial-gradient(circle at 16% 12%, rgba(83, 169, 116, 0.12), transparent 27%),
-    #f5f8f6;
-}
-
-.auth-card {
-  width: min(100%, 490px);
-  padding: 30px;
-  border: 1px solid var(--border);
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 12px 38px rgba(24, 49, 35, 0.07);
-}
-
-.auth-card > .brand-mark {
-  margin-bottom: 16px;
-}
-
-.auth-card h1 {
-  font-size: 25px;
-}
-
-.auth-card > .muted {
-  margin: 7px 0 19px;
-}
-
-.auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  margin-bottom: 17px;
-  padding: 4px;
-  border-radius: 8px;
-  background: #f0f5f1;
-}
-
-.auth-tabs button {
-  min-height: 35px;
-  border: 0;
-  border-radius: 6px;
-  color: #67766d;
-  background: transparent;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.auth-tabs button.selected {
-  color: #1d6845;
-  background: #fff;
-  box-shadow: 0 1px 5px rgba(22, 57, 37, 0.08);
-}
-
-.stack-form {
-  display: grid;
-  gap: 12px;
-}
-
-.stack-form select[multiple] {
-  min-height: 90px;
-}
-
-.field-note {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 400;
-}
-
-.data-notice {
-  margin: 17px 0 0;
-  padding-top: 13px;
-  border-top: 1px solid #edf1ee;
-  color: #77857d;
-  font-size: 10px;
-  line-height: 1.5;
-}
-
 @media (max-width: 1000px) {
   .sidebar {
     width: 220px;
@@ -934,7 +837,4 @@
     margin-left: 51px;
   }
 
-  .auth-card {
-    padding: 22px;
-  }
 }

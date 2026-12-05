@@ -6,6 +6,10 @@ submit requests, and track their status. The API ranks possible matches using
 Haversine distance, recipient capacity, and food-category preference. Pickups
 whose stated ETA is later than the food expiry are excluded.
 
+The app opens directly in an anonymous donor guest session; no email,
+password, login, or account creation is required. A browser keeps its guest
+session for up to 30 days, after which MongoDB removes the guest record.
+
 The Random Forest module is a clearly identified **synthetic-data demo**. It
 classifies inventory `Waste_Level` (Low / Medium / High) using the fields in
 `backend/data/food_waste_dataset.csv`. It does not predict donated meals and is
@@ -53,7 +57,8 @@ endpoint is `http://localhost:5000/api/health`.
   50% distance weight.
 - Distance is calculated from donor and recipient coordinates with the
   Haversine formula. Recipient pickup ETA is checked against the expiry time.
-- Recipient capacity and pickup ETA are entered when creating an account.
+- Matching uses recipient profiles stored in MongoDB; the UI starts in donor
+  guest mode and does not ask visitors to create an account.
 - Dashboard statistics, listings, requests, and in-app notifications are read
   from MongoDB; the UI does not seed fake donation records.
 - ML validation metrics are computed on a held-out split of the cited synthetic

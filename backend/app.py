@@ -3,7 +3,6 @@ import os
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
-import bcrypt
 import jwt
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -11,7 +10,7 @@ from dotenv import load_dotenv
 from flask import Flask, current_app, g, jsonify, request
 from flask_cors import CORS
 from pymongo import MongoClient
-from pymongo.errors import DuplicateKeyError, PyMongoError
+from pymongo.errors import PyMongoError
 
 from backend.matching import rank_food_for_recipient, rank_recipients
 from backend.surplus_model import predict_waste_level
@@ -31,7 +30,6 @@ FOOD_CATEGORIES = {
     "Other",
 }
 UNITS = {"kg", "grams", "litres", "packets", "servings"}
-ROLES = {"donor", "recipient", "ngo"}
 
 
 def create_app(test_config=None):
@@ -70,88 +68,38 @@ def create_app(test_config=None):
             return jsonify({"status": "degraded", "database": "unavailable"}), 503
         return jsonify({"status": "ok", "database": "connected"})
 
-    @app.post("/api/auth/register")
-    def register():
+    @app.post("/api/guest")
+    def create_guest():
         if not current_app.config.get("JWT_SECRET"):
             return error_response("JWT_SECRET is not configured", 503)
-        payload = json_body()
-        try:
-            name = required_string(payload, "name", max_length=100)
-            email = required_string(payload, "email", max_length=254).lower()
-            password = required_string(payload, "password", max_length=72)
-        except ValueError as error:
-            return error_response(str(error), 400)
-        if len(password.encode()) > 72:
-            return error_response("Password must be 72 bytes or fewer", 400)
-        role = payload.get("role", "recipient")
-        if len(password) < 8:
-            return error_response("Password must contain at least 8 characters", 400)
-        if not isinstance(role, str) or role not in ROLES:
-            return error_response("Invalid account role", 400)
-
-        try:
-            location = parse_location(payload)
-            capacity = parse_nonnegative(payload.get("capacity", 0), "capacity")
-            pickup_eta = parse_nonnegative(
-                payload.get("pickup_eta_minutes", 0), "pickup_eta_minutes"
-            )
-            preferences = parse_preferences(payload.get("food_preferences", []))
-        except ValueError as error:
-            return error_response(str(error), 400)
-        if role in {"recipient", "ngo"} and capacity <= 0:
-            return error_response("Recipient capacity must be greater than zero", 400)
         user = {
-            "name": name,
-            "email": email,
-            "password": bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(),
-            "role": role,
-            "city": str(payload.get("city", "")).strip(),
-            "location": location,
-            "capacity": capacity,
-            "pickup_eta_minutes": pickup_eta,
-            "food_preferences": preferences,
+            "name": "Guest Donor",
+            "role": "donor",
+            "city": "Not set",
+            "location": {"lat": 0.0, "lon": 0.0},
+            "capacity": 100,
+            "pickup_eta_minutes": 30,
+            "food_preferences": [],
+            "is_guest": True,
             "created_at": utc_now(),
+            "guest_expires_at": utc_now() + timedelta(days=30),
         }
-        try:
-            database().users.create_index("email", unique=True)
-            result = database().users.insert_one(user)
-        except DuplicateKeyError:
-            return error_response("Email already registered", 409)
-
+        database().users.create_index("guest_expires_at", expireAfterSeconds=0)
+        result = database().users.insert_one(user)
         user["_id"] = result.inserted_id
         return jsonify(
             {
-                "message": "Registration successful",
-                "token": create_token(user["_id"]),
+                "message": "Guest session created",
+                "token": create_token(user["_id"], days=30),
                 "user": public_user(user),
             }
         ), 201
 
-    @app.post("/api/auth/login")
-    def login():
-        if not current_app.config.get("JWT_SECRET"):
-            return error_response("JWT_SECRET is not configured", 503)
-        payload = json_body()
-        email = str(payload.get("email", "")).strip().lower()
-        password = payload.get("password", "")
-        if not email or not isinstance(password, str) or len(password.encode()) > 72:
-            return error_response("Email and password are required", 400)
-        user = database().users.find_one({"email": email})
-        if not user or not bcrypt.checkpw(
-            password.encode(), user["password"].encode()
-        ):
-            return error_response("Invalid email or password", 401)
-        return jsonify(
-            {
-                "message": "Login successful",
-                "token": create_token(user["_id"]),
-                "user": public_user(user),
-            }
-        )
-
-    @app.get("/api/auth/me")
+    @app.get("/api/guest/me")
     @token_required
-    def current_user():
+    def current_guest():
+        if not g.user.get("is_guest"):
+            return error_response("Guest session not found", 401)
         return jsonify({"user": public_user(g.user)})
 
     @app.get("/api/foods")
@@ -637,14 +585,14 @@ def token_required(view):
     return wrapped
 
 
-def create_token(user_id):
+def create_token(user_id, days=7):
     secret = current_app.config.get("JWT_SECRET")
     if not secret:
         raise RuntimeError("JWT_SECRET is not configured")
     return jwt.encode(
         {
             "sub": str(user_id),
-            "exp": datetime.now(timezone.utc) + timedelta(days=7),
+            "exp": datetime.now(timezone.utc) + timedelta(days=days),
         },
         secret,
         algorithm="HS256",
@@ -772,7 +720,7 @@ def public_user(user):
     return {
         "id": str(user["_id"]),
         "name": user["name"],
-        "email": user["email"],
+        "email": user.get("email"),
         "role": user["role"],
         "city": user.get("city", ""),
         "location": user.get("location"),
